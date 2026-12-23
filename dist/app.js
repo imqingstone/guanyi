@@ -7,7 +7,8 @@ const key='guanyi-notebook-v1';
 let book=fresh(),warn='',timer,mode='coins',pending=null;
 try{const v=localStorage.getItem(key);if(v)book=validate(JSON.parse(v))}catch{warn='未能讀取本機手記，請從備份還原。'}
 const filters={text:'',upper:'',lower:''},attempts={};
-const blank=()=>({rolls:[],manual:['','','','','',''],lines:null,date:null,question:'',note:'',id:null,topic:''});
+const freshYarrow=()=>({total:49,cur:[],lines:[],hist:[],res:null});
+const blank=()=>({yarrow:freshYarrow(),rolls:[],manual:['','','','','',''],lines:null,date:null,question:'',note:'',id:null,topic:''});
 let draft=blank();
 function message(s){$('#status').textContent=s;clearTimeout(timer);timer=setTimeout(()=>$('#status').textContent='',3800)}
 function persist(next){book=validate(next);try{localStorage.setItem(key,JSON.stringify(book));warn=''}catch{warn='無法寫入本機儲存，請匯出本次手記。'}if(warn)message(warn)}
@@ -44,13 +45,25 @@ function detail(h){
  return '<article class="read">'+back('atlas','卦象圖鑑')+'<section class="box flex">'+glyph(bits(h),true)+'<div><small>第 '+h.id+' 卦</small><h1>'+h.name+'</h1>'+symbol(h)+'</div>'+button('favorite',fav?'✓ 已收藏':'＋ 收藏此卦','aria-pressed="'+fav+'"')+'</section><section class="box"><h2>卦象與義理</h2><p>'+E(h.core)+'</p><h3>卦辭原文</h3><p class="classic">'+E(h.judgment)+'</p><h3>逐句白話</h3>'+h.gloss.map(s=>{const [a,b]=s.split('｜');return '<div class="trans"><strong>'+E(a)+'</strong>'+E(b)+'</div>'}).join('')+'</section><section class="box"><span class="tag">傳文・大象</span><p class="classic">'+E(h.image)+'</p><p>'+E(h.imageGloss)+'</p></section><section class="box"><h2>六爻逐讀</h2><p class="muted">由初爻讀至上爻，圖中的初爻位於最下方。</p>'+h.lines.map((_,i)=>line(h,i)).join('')+(h.special?special(h):'')+'</section><section class="box"><span class="tag">現代生活延伸</span><h3>日常應用</h3><p>'+E(h.application)+'</p><h3>反思一問</h3><p>'+E(h.question)+'</p></section><a class="trail" href="'+E(h.source)+'" target="_blank" rel="noopener">經文版本・維基文庫 ↗</a><div class="actions">'+link(h.id>1?'hex/'+(h.id-1):'atlas',h.id>1?'← 上一卦':'圖鑑目錄')+link(h.id<64?'hex/'+(h.id+1):'atlas',h.id<64?'下一卦 →':'回圖鑑')+'</div></article>';
 }
 function log(){return '<div class="log">'+positions.map((p,i)=>{const r=draft.rolls[i];return '<p><span>'+p+'</span>'+(r?glyph(String(r.sum%2)):'—')+'<span>'+(r?r.faces.join('＋')+'＝'+r.sum+' '+types[r.sum]:'待擲')+'</span></p>'}).join('')+'</div>'}
+function yarrowLog(){const y=draft.yarrow;return '<div class="log">'+positions.map((p,i)=>{const h=y.hist[i],v=y.lines[i];return '<p><span>'+p+'</span>'+(v?glyph(String(v%2)):'—')+'<span>'+(h?'三變拿掉 '+h.map(r=>r.removed).join('、')+' 根，剩 '+h[2].remain+' 根，÷4＝'+v+' '+types[v]:'待揲')+'</span></p>'}).join('')+'</div>'}
+function yarrowBox(){
+ const y=draft.yarrow,n=y.lines.length,k=y.cur.length,r=y.res;
+ if(!r)return '<h2>'+positions[n]+'・第 '+(k+1)+' 變</h2><p>現在手上有 <b>'+y.total+'</b> 根蓍草。點一下蓍草堆的任何地方，從那裡分成左右兩堆。</p><div class="stalks" data-act="split" role="button" tabindex="0" aria-label="點一下蓍草，從這裡分成兩堆">'+'<i></i>'.repeat(y.total)+'</div><div class="actions">'+button('split-random','隨手分開','','primary')+(n||k?button('yarrow-auto','一次揲完剩下的'):'')+'</div><small>第 '+(n*3+k+1)+' 變／共十八變</small>';
+ const done=k===3,v=done?yarrowLine(r.remain):0;
+ return '<h2>'+positions[n]+'・第 '+k+' 變</h2><ol class="steps-list"><li><b>分而為二</b>：左堆 '+r.left+' 根，右堆 '+(r.right+1)+' 根。</li><li><b>掛一</b>：從右堆取 1 根，夾在左手小指間。</li><li><b>揲之以四</b>：左堆四根一數，餘 '+r.lr+' 根；右堆四根一數，餘 '+r.rr+' 根。</li><li><b>歸奇於扐</b>：1＋'+r.lr+'＋'+r.rr+'，共拿掉 '+r.removed+' 根，剩下 <b>'+r.remain+'</b> 根。</li></ol>'
+  +(done?'<p class="feedback">三變完成：剩 '+r.remain+' 根，÷4＝<b>'+v+'</b>，是'+types[v]+'。'+positions[n]+glyph(String(v%2))+'</p>':'')
+  +'<div class="actions">'+button('yarrow-next',!done?'進行第 '+(k+1)+' 變':n===5?'六爻完成，開始解卦 →':'記下'+positions[n]+'，繼續'+positions[n+1],'','primary')+button('yarrow-auto','一次揲完剩下的')+'</div>';
+}
+function yarrowSplit(left){const y=draft.yarrow;if(y.res||y.lines.length>=6)return;const r=yarrowChange(y.total,left);y.cur.push(r);y.res=r}
+function yarrowNext(){const y=draft.yarrow,r=y.res;if(!r)return;y.res=null;if(y.cur.length<3){y.total=r.remain;return}const v=yarrowLine(r.remain);y.lines.push(v);y.hist.push(y.cur);y.cur=[];y.total=49;if(y.lines.length===6)finish(y.lines)}
+const randomSplit=t=>1+crypto.getRandomValues(new Uint32Array(1))[0]%(t-2);
 function cast(){
  if(draft.lines)return reading(draft,false);
- const manual=mode==='manual',last=draft.rolls.at(-1),n=draft.rolls.length;
- return '<article class="read">'+title('互動占卦','每次擲三枚銅錢，由初爻往上記下六次結果。')+'<div class="actions">'+button('coins','逐次擲幣','',manual?'':'primary')+button('manual','手動輸入','',manual?'primary':'')+'</div><section class="box"><label>此刻想思考的問題（選填）<input id="question" maxlength="300" value="'+E(draft.question)+'"></label>'+(readyTopics.length?'<fieldset class="topic-pick"><legend>想問的方向</legend>'+[['','綜合'],...readyTopics.map(t=>[t,topicNames[t]])].map(([v,n])=>'<label><input type="radio" name="topic" value="'+v+'"'+(topicOf(draft)===v?' checked':'')+'>'+n+'</label>').join('')+'</fieldset>':'')+
- (manual?'<h2>依序填入六次結果</h2><div class="manual">'+positions.map((p,i)=>'<label>'+p+'<select data-pos="'+i+'"><option value="">請選擇</option>'+[6,7,8,9].map(n=>'<option value="'+n+'" '+(draft.manual[i]===n?'selected':'')+'>'+n+' '+types[n]+'</option>').join('')+'</select></label>').join('')+'</div>'+button('interpret','依六爻解卦 →',draft.manual.every(Boolean)?'':'disabled','primary'):
+ const manual=mode==='manual',yarrow=mode==='yarrow',last=draft.rolls.at(-1),n=draft.rolls.length;
+ return '<article class="read">'+title('互動占卦',yarrow?'用四十九根蓍草，分堆、數數，三變得一爻，十八變成一卦。':'每次擲三枚銅錢，由初爻往上記下六次結果。')+'<div class="actions">'+button('coins','逐次擲幣','',mode==='coins'?'primary':'')+button('yarrow','揲蓍起卦','',yarrow?'primary':'')+button('manual','手動輸入','',manual?'primary':'')+'</div><section class="box"><label>此刻想思考的問題（選填）<input id="question" maxlength="300" value="'+E(draft.question)+'"></label>'+(readyTopics.length?'<fieldset class="topic-pick"><legend>想問的方向</legend>'+[['','綜合'],...readyTopics.map(t=>[t,topicNames[t]])].map(([v,n])=>'<label><input type="radio" name="topic" value="'+v+'"'+(topicOf(draft)===v?' checked':'')+'>'+n+'</label>').join('')+'</fieldset>':'')+
+ (yarrow?yarrowBox():manual?'<h2>依序填入六次結果</h2><div class="manual">'+positions.map((p,i)=>'<label>'+p+'<select data-pos="'+i+'"><option value="">請選擇</option>'+[6,7,8,9].map(n=>'<option value="'+n+'" '+(draft.manual[i]===n?'selected':'')+'>'+n+' '+types[n]+'</option>').join('')+'</select></label>').join('')+'</div>'+button('interpret','依六爻解卦 →',draft.manual.every(Boolean)?'':'disabled','primary'):
  '<div class="coins">'+[0,1,2].map(i=>'<span class="coin"><i></i>'+(last?(last.faces[i]===2?'字面 2':'背面 3'):'銅錢')+'</span>').join('')+'</div><small>第 '+(n+1)+' 次／共六次</small><h2>現在擲'+positions[n]+'</h2>'+button('toss','擲三枚銅錢','','primary'))+
- '<p class="muted">本站約定字面為 2、背面為 3。總和 6 為老陰、7 為少陽、8 為少陰、9 為老陽。老陰轉陽，老陽轉陰。</p></section>'+(!manual?'<section class="box"><h2>擲幣紀錄</h2>'+log()+'</section>':'')+'</article>';
+ (yarrow?'<p class="muted">《繫辭上》：「大衍之數五十，其用四十有九，分而為二以象兩，掛一以象三，揲之以四以象四時，歸奇於扐以象閏，五歲再閏，故再扐而後掛。」「是故四營而成易，十有八變而成卦。」三變後剩下的蓍草除以四：36 根得 9 老陽、32 根得 8 少陰、28 根得 7 少陽、24 根得 6 老陰。老陰轉陽，老陽轉陰。</p></section><section class="box"><h2>揲蓍紀錄</h2>'+yarrowLog()+'</section>':'<p class="muted">本站約定字面為 2、背面為 3。總和 6 為老陰、7 為少陽、8 為少陰、9 為老陽。老陰轉陽，老陽轉陰。</p></section>'+(!manual?'<section class="box"><h2>擲幣紀錄</h2>'+log()+'</section>':''))+'</article>';
 }
 function focusText(it,h,k){
  const x=it.hex==='base'?h:k,who=(it.hex==='base'?'本卦':'變卦')+'「'+x.name+'」';
@@ -73,7 +86,7 @@ const readyTopics=Object.keys(topicNames).filter(t=>Array.isArray(topicData[t])&
 const topicOf=r=>readyTopics.includes(r.topic)?r.topic:'';
 function reading(r,historic){
  const {base:h,changed:k,moving:m}=interpret(r.lines,books);
- return '<article class="read">'+(historic?back('journal','我的手記'):'')+title(historic?'占卦手記':'解卦研習',E(new Date(r.date).toLocaleString('zh-TW')))+(r.question?'<p class="box safe">'+E(r.question)+'</p>':'')+'<div class="pair">'+tile(h,'本卦・',true,m)+tile(k,'變卦・',true)+'</div><p class="meta">初至上　'+r.lines.join(' · ')+'　'+(m.length?'● 為動爻':'六爻皆靜')+'</p>'+answer(r,h,k,m)+(!historic&&mode==='coins'?'<details class="box"><summary>六次擲幣明細</summary>'+log()+'</details>':'')+
+ return '<article class="read">'+(historic?back('journal','我的手記'):'')+title(historic?'占卦手記':'解卦研習',E(new Date(r.date).toLocaleString('zh-TW')))+(r.question?'<p class="box safe">'+E(r.question)+'</p>':'')+'<div class="pair">'+tile(h,'本卦・',true,m)+tile(k,'變卦・',true)+'</div><p class="meta">初至上　'+r.lines.join(' · ')+'　'+(m.length?'● 為動爻':'六爻皆靜')+'</p>'+answer(r,h,k,m)+(!historic&&mode==='coins'?'<details class="box"><summary>六次擲幣明細</summary>'+log()+'</details>':'')+(!historic&&mode==='yarrow'?'<details class="box"><summary>十八變明細</summary>'+yarrowLog()+'</details>':'')+
  '<section class="box"><span class="steps">一・看懂卦象</span><h2>'+h.name+'卦</h2><p>'+symbol(h)+E(h.core)+'</p><p class="classic">'+E(h.judgment)+'</p><span class="tag">傳文・大象</span><p>'+E(h.image)+'<br>'+E(h.imageGloss)+'</p></section>'+
  '<section class="box"><span class="steps">二・理解動爻</span><h2>'+(m.length?m.map(i=>h.labels[i]).join('、'):'無動爻')+'</h2><p class="muted">以下列出所有動爻供對照；上方「這一卦的重點」依朱熹《易學啟蒙》的取辭規則，標出這次主要該讀的經文。</p>'+(m.length?m.map(i=>line(h,i)).join(''):'<p>此次六爻皆靜，先讀本卦卦辭與上下卦的關係。</p>')+(m.length===6&&h.special?special(h):'')+'</section>'+
  '<section class="box"><span class="steps">三・理解變化</span><h2>'+h.name+(m.length?' 之 '+k.name:'・卦象相同')+'</h2><p>'+(m.length?'原先'+symbol(h)+'陰陽轉換後，'+symbol(k):'六爻保留原形，本卦與變卦相同。')+'</p>'+(m.length?'<p class="classic">'+E(k.judgment)+'</p>'+E(k.core):'')+'</section>'+
@@ -107,7 +120,11 @@ document.addEventListener('click',e=>{
  if(act==='clear'){Object.assign(filters,{text:'',upper:'',lower:''});render(false)}
  if(act==='answer'){const i=Number(b.dataset.i);attempts[n]=i;if(i===lessons[n-1].correct&&!book.completed.includes(n))persist({...book,completed:[...book.completed,n]});render(false)}
  if(act==='favorite'){const has=book.favorites.includes(n);persist({...book,favorites:has?book.favorites.filter(i=>i!==n):[...book.favorites,n]});render(false);message(warn||(has?'已移除收藏':'已加入收藏'))}
- if(act==='manual'||act==='coins'){mode=act;render(false)}
+ if(act==='manual'||act==='coins'||act==='yarrow'){mode=act;render(false)}
+ if(act==='split'&&!draft.lines){const r=b.getBoundingClientRect(),t=draft.yarrow.total,j=Math.round((crypto.getRandomValues(new Uint8Array(1))[0]/255-.5)*6),x=e.detail===0?randomSplit(t):Math.round((e.clientX-r.left)/r.width*t)+j;yarrowSplit(Math.min(t-2,Math.max(1,x)));render(false)}
+ if(act==='split-random'&&!draft.lines){yarrowSplit(randomSplit(draft.yarrow.total));render(false)}
+ if(act==='yarrow-next'&&!draft.lines){yarrowNext();if(!draft.lines)render(false)}
+ if(act==='yarrow-auto'&&!draft.lines){const y=draft.yarrow;while(!draft.lines){if(!y.res)yarrowSplit(randomSplit(y.total));yarrowNext()}}
  if(act==='toss'&&!draft.lines&&draft.rolls.length<6){const faces=Array.from(crypto.getRandomValues(new Uint8Array(3)),b=>2+(b&1));draft.rolls.push({faces,sum:faces.reduce((a,b)=>a+b)});if(draft.rolls.length===6)finish(draft.rolls.map(r=>r.sum));else render(false)}
  if(act==='interpret'&&validLines(draft.manual))finish(draft.manual);
  if(act==='restart'){draft=blank();if(p==='cast')render();else location.hash='cast'}
@@ -124,6 +141,7 @@ document.addEventListener('click',e=>{
  if(act==='parse')preview($('#raw').value);
  if(act==='apply'&&pending){persist(pending);pending=null;draft=blank();Object.keys(attempts).forEach(k=>delete attempts[k]);location.hash='journal';message(warn||'手記已還原')}
 });
+document.addEventListener('keydown',e=>{const t=e.target;if(t.classList&&t.classList.contains('stalks')&&(e.key==='Enter'||e.key===' ')){e.preventDefault();t.click()}});
 window.addEventListener('hashchange',()=>render());render(false);if(warn)message(warn);
 
 // 使用次數：每次使用記一筆到 GoatCounter，並在頁尾顯示累計次數（只記次數，不送出任何輸入內容）。
