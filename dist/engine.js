@@ -26,6 +26,14 @@ function focus(a){
    :{rule:'六爻皆動，看變卦卦辭。',items:[J('changed',true)]}}
  }
 }
+// 揲蓍：依《繫辭上》「大衍之數五十，其用四十有九」。total 是這一變開始時的蓍草數，left 是分二後左堆的根數（1～total-2）。
+function yarrowChange(total,left){
+ if(!Number.isInteger(left)||left<1||left>total-2)throw Error('分堆不合');
+ const right=total-left-1,lr=left%4||4,rr=right%4||4,removed=1+lr+rr;
+ return {left,right,lr,rr,removed,remain:total-removed};
+}
+// 三變之後剩下的蓍草除以四：36 為老陽 9、32 為少陰 8、28 為少陽 7、24 為老陰 6
+const yarrowLine=remain=>remain/4;
 function fresh(){return {format:'guanyi',version:1,favorites:[],completed:[],records:[]}}
 function validate(s){
  const ids=(v,n)=>Array.isArray(v)&&v.length<=n&&v.every(i=>Number.isInteger(i)&&i>=1&&i<=n)&&new Set(v).size===v.length;
@@ -34,4 +42,4 @@ function validate(s){
  for(const r of s.records){if(!r||typeof r.id!=='string'||!/^[-0-9a-z]{1,100}$/i.test(r.id)||seen.has(r.id)||!validLines(r.lines)||!validTopic(r.topic)||typeof r.question!=='string'||r.question.length>300||typeof r.note!=='string'||r.note.length>3000||typeof r.date!=='string'||!Number.isFinite(Date.parse(r.date)))throw Error('紀錄不完整');seen.add(r.id)}
  return s;
 }
-if(typeof module!=='undefined')module.exports={trigrams,bits,interpret,focus,fresh,validate,topicNames};
+if(typeof module!=='undefined')module.exports={trigrams,bits,interpret,focus,fresh,validate,topicNames,yarrowChange,yarrowLine};

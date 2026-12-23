@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict');
-const {interpret,focus,validate,fresh,bits,topicNames}=require('../dist/engine.js');
+const {interpret,focus,validate,fresh,bits,topicNames,yarrowChange,yarrowLine}=require('../dist/engine.js');
 const books=require('../dist/hexagrams.json'), lessons=require('../dist/lessons.json');
 const ref=require('./reference.json').cells;
 assert.equal(books.length,64);assert.equal(ref.length,64);
@@ -42,4 +42,11 @@ for(const [t,rows] of Object.entries(topics)){assert.ok(topicNames[t],t);assert.
 const rec={id:'a1',lines:[7,7,7,7,7,7],date:'2026-11-11T00:00:00.000Z',question:'',note:''};
 for(const topic of [undefined,'','study'])validate({...fresh(),records:[{...rec,topic}]});
 assert.throws(()=>validate({...fresh(),records:[{...rec,topic:'bogus'}]}));
-console.log('PASS: 64 reference mappings; 384 line labels and translations; 4096 casts; reading-focus rule for all 4096; special texts; 10 lessons; topics '+Object.keys(require('../dist/topics.json')).join('/')+'; backup schema.');
+// 揲蓍：走遍所有分堆方式，第一變拿掉 5 或 9 根，二三變拿掉 4 或 8 根，三變後只會剩 24、28、32、36 根。
+const seenY={};let pathsY=0;
+for(let a=1;a<=47;a++){const r1=yarrowChange(49,a);assert.ok([5,9].includes(r1.removed));
+ for(let b=1;b<=r1.remain-2;b++){const r2=yarrowChange(r1.remain,b);assert.ok([4,8].includes(r2.removed));
+  for(let c=1;c<=r2.remain-2;c++){const r3=yarrowChange(r2.remain,c);assert.ok([4,8].includes(r3.removed));const v=yarrowLine(r3.remain);assert.ok([6,7,8,9].includes(v));seenY[v]=(seenY[v]||0)+1;pathsY++}}}
+assert.deepEqual(Object.keys(seenY).sort(),['6','7','8','9']);
+assert.throws(()=>yarrowChange(49,0));assert.throws(()=>yarrowChange(49,48));
+console.log('PASS: 64 reference mappings; 384 line labels and translations; 4096 casts; reading-focus rule for all 4096; special texts; 10 lessons; yarrow '+pathsY+' paths; topics '+Object.keys(require('../dist/topics.json')).join('/')+'; backup schema.');
